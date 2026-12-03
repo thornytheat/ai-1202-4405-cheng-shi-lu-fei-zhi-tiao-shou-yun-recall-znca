@@ -13,6 +13,7 @@
 | M5 特征兼容 | 按采样和到达双时点读取余载千克，并提供明确的目录兜底。 | observations | `src/branchhaul/truck_payload/contracts.py` `src/branchhaul/truck_payload/history.py` `src/branchhaul/truck_payload/service.py` | `tests/test_truck_payload.py` |
 | M6 业务裁决 | 按照目录、匹配证据和实测信号编排符合装车规则的绿废清运车次。 | haul | `src/branchhaul/collection_assignment/contracts.py` `src/branchhaul/collection_assignment/selection.py` `src/branchhaul/collection_assignment/service.py` | `tests/test_collection_assignment.py` |
 | M7 签发和回读 | 生成符合装车规则的绿废清运车次的可追溯摘要，根据实时生效版本校验反馈与回读。 | receipt、feedback | `src/branchhaul/dispatch_note/contracts.py` `src/branchhaul/dispatch_note/audit.py` `src/branchhaul/dispatch_note/service.py` | `tests/test_dispatch_note.py` |
+| M8 名册试跑与裁定 | 签发前用同一批待收运预约比对线上名册与待签草稿的车次召回；并发重试幂等、回滚后旧判定失效、换版保覆盖、裁定可一起生效的变更子集并回读核对。 | trial、adjudicate、issue、trial-readback、trial-demo | `src/branchhaul/roster_trial/contracts.py` `src/branchhaul/roster_trial/adjudication.py` `src/branchhaul/roster_trial/service.py` `src/branchhaul/roster_trial/demo.py` | `tests/test_roster_trial.py` |
 
 ## 边界与回归验证
 
@@ -28,5 +29,10 @@
 | TRAP-50 | 两个通道原始分数尺度不同 | 原始分值较大的路线盖过其他候选 | 按名次融合并用固定输入对账 | `src/branchhaul/haul_sources/matching.py` | `tests/test_haul_sources.py::TestRecall::test_reciprocal_rank_resists_raw_score_scale` |
 | TRAP-53 | 无关的长查询和当前请求混跑 | 跨请求状态影响当前分数 | 每个查询用自己的词集合与上下文 | `src/branchhaul/haul_sources/service.py` | `tests/test_haul_sources.py::TestRecall::test_prior_query_does_not_change_scores_for_current_request` |
 | TRAP-54 | 更新词典、目录或权限后继续使用旧回执 | 新版本仍返回旧候选或旧证据 | 为索引键和回执绑定上游版本 | `src/branchhaul/dispatch_note/audit.py` | `tests/test_dispatch_note.py::TestReceipt::test_stale_receipt_rejected_even_on_repeat` |
+| TRIAL-1 | 同一场试跑被并发重试 | 每次重试都重算并追加一套判定 | `trial_id` 主键 + 判定 `(trial_id,appointment_id)` 主键 + `BEGIN IMMEDIATE` 串行去重 | `src/branchhaul/roster_trial/service.py` `src/branchhaul/storage.py` | `tests/test_roster_trial.py::TestRosterTrial::test_concurrent_retries_do_not_add_verdicts` |
+| TRIAL-2 | 名册回滚后沿用旧试跑判定签发 | 用旧世代锚点放行已失效的比对 | 签发前比对试跑锚定目录世代与当前头，不一致即 `trial_stale` | `src/branchhaul/roster_trial/service.py` | `tests/test_roster_trial.py::TestRosterTrial::test_rollback_invalidates_old_trial_and_issue_refuses_reuse` |
+| TRIAL-3 | 换版让原来能派车的预约无车可派 | 只看变更行是否合法就签发 | 逐预约比较线上/草稿可派状态，回归预约阻断 `mode=full`，安全子集签发后再校验覆盖 | `src/branchhaul/roster_trial/contracts.py` `src/branchhaul/roster_trial/service.py` | `tests/test_roster_trial.py::TestRosterTrial::test_full_draft_issuance_is_blocked_by_coverage_regression` |
+| TRIAL-4 | 夜班新车接替退班旧车，同批另有别处漏车 | 把互补接替拆成两个独立变更误扣，或放行有害撤回 | 退/补配对为一个单元按反事实裁定一起生效；致漏车的撤回判 `hold` 并从安全子集剔除 | `src/branchhaul/roster_trial/adjudication.py` | `tests/test_roster_trial.py::TestRosterTrial::test_adjudication_rules_night_pair_together_and_holds_collateral_change` |
+| TRIAL-5 | 签发后只看签发响应，不核对真实推荐 | 草稿试跑与发布后线上结果漂移 | 用原预约重走查询/回执回读，逐单核对标识与数量 | `src/branchhaul/roster_trial/service.py` `src/branchhaul/roster_trial/demo.py` | `tests/test_roster_trial.py::TestRosterTrial::test_adjudicated_issue_and_receipt_readback_match_original_appointments` |
 
 版本、金额和数量均以响应中的来源数据复核。单候选倒排分数与解析式对账，放大一路分数后名次融合结果须保持稳定。

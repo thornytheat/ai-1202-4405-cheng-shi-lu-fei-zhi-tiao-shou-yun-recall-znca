@@ -21,3 +21,26 @@
 ## 签发与反馈
 
 `haul_slots` 是最终列表，`selection` 是给园林收运调度员的业务摘要。`rejected` 给出过滤原因汇总，未授权条目不参与候选统计。`binding` 记录目录、词典、限制和观测版本。上游换版后旧回执返回 `edition_changed`，客户端以新请求编号重新查询。反馈字段为 `request_id, action_id, kind, item_id, note`，同一 `action_id` 可安全重试。
+
+## 名册试跑与签发裁定
+
+试跑是签发前的只读比对编排，入口为 `POST /api/admin/trial`（CLI：`python3 -m branchhaul trial <file>` 或 `load trial`），文档字段：
+
+- `trial_id`：同一场试跑的幂等键；省略时由文档指纹派生。相同 `trial_id` 与相同文档的并发/重复调用返回同一份持久化报告，判定表 `roster_trial_verdicts` 按 `(trial_id, appointment_id)` 只存一条；同 `trial_id` 不同文档返回 `409 trial_conflict`。
+- `appointments`：待收运预约数组，每项与 `/api/haul` 请求同形（`request_id` 即预约编号，另接受 `appointment_id`/`id` 别名），可带 `text, subject, at, amount, limit, district, category, branch_cm, actor`。
+- 目标草稿三选一：内联 `changes`（可带 `draft, expected_generation`，服务先执行与 `stage` 相同的隔离/合并）、嵌套 `catalog` 文档、或只给已暂存的 `draft` 编号。
+- `at`/`actor` 为批次默认时刻与读者，单项可覆盖。
+
+报告逐预约给出 `online`（线上名册在该预约时刻的召回裁决）与 `draft`（待签草稿快照）两侧的 `servable/outcome/slot_ids/quantities/slots/rejected/recall_fallback`，以及 `classification`（`unchanged/quantity_adjusted/rerouted/new_coverage/regression_lost`）与 `regression`。报告的 `anchor` 是试跑开始时的目录头世代，`draft.base_generation` 是草稿基线。
+
+`POST /api/admin/adjudicate` 返回同一报告中的 `adjudication`：`units`（每个变更单元的 `decision`、`paired`、`coupling`、`refs`、`lines`、反事实丢车预约）、`invalid_rows`、`excluded`、`issuable_changes`（可一起生效的原始变更行）、`decision`（`ready/partial_issue/blocked`）与 `coverage`。互补的退班/接替变更通过显式 `replaces/replaced_by` 或同片区同类别同服务标签配对为 `replacement_pair`，按整体反事实判 `accept_together`；单独应用会丢车的单元判 `hold`。
+
+`POST /api/admin/issue`（CLI `issue`/`load issue`）文档为 `{trial_id, mode, effective_at, safe_draft?, issuance_id?}`：
+
+- 签发前校验试跑锚定世代等于当前目录头；名册回滚、恢复或任何换版导致世代推进时返回 `409 trial_stale`，本次签发事务回滚，报告读取的 `state` 派生为 `stale`、`binding_valid=false`，必须重跑试跑。
+- `mode=full` 直接发布试跑草稿；若存在 `regression_lost` 预约且未显式 `allow_regressions`，返回 `409 coverage_regression`。
+- `mode=adjudicated`（默认）把 `issuable_changes` 暂存为 `<trial_id>-safe` 新草稿并签发；裁定为 `blocked` 或签发后安全子集仍丢车时返回 `409 no_safe_subset`/`coverage_regression`。
+- 成功后写 `roster_issuances`，试跑状态置 `issued` 并记录签发世代；重复提交同一已签发试跑回读同一签发记录（`duplicate:true`）。
+
+回读核对：`POST /api/admin/trial_readback`（事务内流水线复算）与 `POST /api/admin/trials/<trial_id>/readback`、CLI `trial-readback`（经正式 `POST /api/haul` 等价查询与 `GET /api/haul/receipt` 回读链路）对每个原预约比较实际 `haul_slots` 的 `(identifier, quantity)` 与签发快照预期，返回 `verified` 与逐单 `expected_slots/actual_slots`。`GET /api/admin/trials/<trial_id>` 回读试跑报告与 `binding_valid`。
+

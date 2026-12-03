@@ -58,6 +58,10 @@ def restore_heads(prior, latest):
     }) for truck_ref in set(prior) | set(latest))
 
 
-def visible_entries(haul_roster_version):
-    source = haul_roster_version.value or {}
+def entries_from_snapshot(source):
+    source = source or {}
     return tuple(HaulerRotasEntry.from_snapshot(item['entry']) for _, item in sorted(source.items()) if item['entry'] is not None)
+
+
+def visible_entries(haul_roster_version):
+    return entries_from_snapshot(haul_roster_version.value or {})

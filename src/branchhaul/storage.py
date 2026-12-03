@@ -84,6 +84,40 @@ CREATE TABLE IF NOT EXISTS actions (
     PRIMARY KEY(principal, action_id)
 );
 CREATE INDEX IF NOT EXISTS actions_item ON actions(item_id, kind, happened);
+CREATE TABLE IF NOT EXISTS roster_trials (
+    trial_id TEXT PRIMARY KEY,
+    request_digest TEXT NOT NULL,
+    draft_id TEXT NOT NULL,
+    actor TEXT NOT NULL,
+    at_value INTEGER NOT NULL,
+    anchor_generation INTEGER NOT NULL,
+    anchor_digest TEXT NOT NULL,
+    draft_digest TEXT NOT NULL,
+    state TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    report TEXT NOT NULL,
+    issued_generation INTEGER
+);
+CREATE TABLE IF NOT EXISTS roster_trial_verdicts (
+    trial_id TEXT NOT NULL,
+    appointment_id TEXT NOT NULL,
+    position INTEGER NOT NULL,
+    classification TEXT NOT NULL,
+    result TEXT NOT NULL,
+    PRIMARY KEY(trial_id, appointment_id)
+);
+CREATE TABLE IF NOT EXISTS roster_issuances (
+    issuance_id TEXT PRIMARY KEY,
+    trial_id TEXT NOT NULL,
+    draft_id TEXT NOT NULL,
+    mode TEXT NOT NULL,
+    generation INTEGER NOT NULL,
+    effective_at INTEGER NOT NULL,
+    issued_at INTEGER NOT NULL,
+    record TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS roster_issuances_trial ON roster_issuances(trial_id, issued_at);
 '''
 
 
@@ -188,3 +222,56 @@ class HaulJournal:
     def save_action(self, loader_principal, action_id, request_id, item_id, kind, happened, extra):
         sql = 'INSERT INTO actions(principal,action_id,request_id,item_id,kind,happened,extra) VALUES(?,?,?,?,?,?,json(?))'
         self.sql.execute(sql,(loader_principal,action_id,request_id,item_id,kind,happened,encoded(extra)))
+
+    def roster_trial(self, trial_id):
+        haul_roster_row = self.sql.execute('SELECT * FROM roster_trials WHERE trial_id=?', (trial_id,)).fetchone()
+        return dict(haul_roster_row) if haul_roster_row is not None else None
+
+    def save_roster_trial(self, *, trial_id, request_digest, draft_id, actor, at_value,
+                           anchor_generation, anchor_digest, draft_digest, state,
+                           created_at, updated_at, report, issued_generation=None):
+        self.sql.execute('''INSERT INTO roster_trials
+            (trial_id,request_digest,draft_id,actor,at_value,anchor_generation,anchor_digest,
+             draft_digest,state,created_at,updated_at,report,issued_generation)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+            ON CONFLICT(trial_id) DO UPDATE SET
+                state=excluded.state, updated_at=excluded.updated_at, report=excluded.report,
+                issued_generation=excluded.issued_generation''',
+            (trial_id, request_digest, draft_id, actor, at_value, anchor_generation, anchor_digest,
+             draft_digest, state, created_at, updated_at, encoded(report), issued_generation))
+
+    def update_roster_trial_state(self, trial_id, state, updated_at, issued_generation=None, report=None):
+        if report is None:
+            self.sql.execute('UPDATE roster_trials SET state=?, updated_at=?, issued_generation=COALESCE(?,issued_generation) WHERE trial_id=?',
+                              (state, updated_at, issued_generation, trial_id))
+        else:
+            self.sql.execute('UPDATE roster_trials SET state=?, updated_at=?, issued_generation=COALESCE(?,issued_generation), report=? WHERE trial_id=?',
+                              (state, updated_at, issued_generation, encoded(report), trial_id))
+
+    def roster_trial_verdict_count(self, trial_id):
+        return self.sql.execute('SELECT COUNT(*) AS total FROM roster_trial_verdicts WHERE trial_id=?',
+                                (trial_id,)).fetchone()['total']
+
+    def save_roster_trial_verdict(self, trial_id, appointment_id, position, classification, result):
+        # The primary key keeps exactly one verdict per appointment across concurrent retries.
+        self.sql.execute('''INSERT INTO roster_trial_verdicts
+            (trial_id,appointment_id,position,classification,result) VALUES (?,?,?,?,?)
+            ON CONFLICT(trial_id,appointment_id) DO NOTHING''',
+            (trial_id, appointment_id, position, classification, encoded(result)))
+
+    def roster_issuance(self, issuance_id):
+        haul_roster_row = self.sql.execute('SELECT * FROM roster_issuances WHERE issuance_id=?', (issuance_id,)).fetchone()
+        return dict(haul_roster_row) if haul_roster_row is not None else None
+
+    def latest_roster_issuance(self, trial_id):
+        haul_roster_row = self.sql.execute('SELECT * FROM roster_issuances WHERE trial_id=? ORDER BY issued_at DESC, issuance_id DESC LIMIT 1',
+                                           (trial_id,)).fetchone()
+        return dict(haul_roster_row) if haul_roster_row is not None else None
+
+    def save_roster_issuance(self, *, issuance_id, trial_id, draft_id, mode, generation,
+                             effective_at, issued_at, record):
+        self.sql.execute('''INSERT INTO roster_issuances
+            (issuance_id,trial_id,draft_id,mode,generation,effective_at,issued_at,record)
+            VALUES (?,?,?,?,?,?,?,json(?))
+            ON CONFLICT(issuance_id) DO NOTHING''',
+            (issuance_id, trial_id, draft_id, mode, generation, effective_at, issued_at, encoded(record)))

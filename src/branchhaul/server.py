@@ -41,7 +41,8 @@ class Service(ThreadingHTTPServer):
 
     def routes(self):
         base = ['GET /healthz', 'GET /routes', f'POST {ROOT_ROUTE}', f'GET {ROOT_ROUTE}/receipt?request_id=…',
-                f'POST {ROOT_ROUTE}/feedback', 'GET /api/admin/editions']
+                f'POST {ROOT_ROUTE}/feedback', 'GET /api/admin/editions',
+                'GET /api/admin/trials/<trial_id>', 'POST /api/admin/trials/<trial_id>/readback']
         return base + [f'POST /api/admin/{name}' for name in self.desk.commands]
 
 
@@ -93,6 +94,14 @@ class JSONHandler(BaseHTTPRequestHandler):
         if path[:2] == ('api','admin') and len(path) == 3:
             dashboard.principal(authorization,operator=True)
             return self.manage_endpoint(path[-1],workspace)
+        if path[:3] == ('api', 'admin', 'trials') and len(path) in (4, 5):
+            dashboard.principal(authorization, operator=True)
+            trial_id = path[3]
+            if self.command == 'GET' and len(path) == 4:
+                return workspace.roster_trial_report(trial_id)
+            if self.command == 'POST' and len(path) == 5 and path[4] == 'readback':
+                return workspace.roster_trial_readback(trial_id)
+            raise Problem('route_missing', 'trial route not registered', 404)
         if self.command == 'GET':
             if path == ('routes',):
                 return {'routes':dashboard.routes()}

@@ -8,7 +8,8 @@ import sys
 from tempfile import TemporaryDirectory
 
 from .desk import HaulDesk
-from .fixtures import load_scenario, load_settings, stage_initial, walkthrough
+from .fixtures import load_scenario, load_settings, load_trial_scenario, stage_initial, walkthrough
+from .roster_trial.demo import run_trial_demo
 from .server import Service, credentials
 from .storage import Problem
 
@@ -20,6 +21,7 @@ def parser():
     commands = root.add_subparsers(dest='command', required=True)
     demo = commands.add_parser('demo', help='run the local business walkthrough')
     demo.add_argument('--dirty', action='store_true', help='apply a second edition with late and invalid rows')
+    trial_demo = commands.add_parser('trial-demo', help='run the night-shift roster trial / rollback / adjudication story')
     serve = commands.add_parser('serve', help='run the HTTP JSON service')
     serve.add_argument('--host', default='127.0.0.1')
     serve.add_argument('--port', type=int, default=8000)
@@ -37,8 +39,20 @@ def parser():
     feedback = commands.add_parser('feedback', help='record an action about a presented result')
     feedback.add_argument('input', type=Path)
     feedback.add_argument('--actor', default='reader')
+    trial = commands.add_parser('trial', help='run a roster trial comparing online roster and pending draft for appointment batch')
+    trial.add_argument('input', type=Path, help='trial document with trial_id, appointments and draft/changes')
+    trial.add_argument('--actor', default='reader')
+    adjudicate = commands.add_parser('adjudicate', help='adjudicate which changes in a batch can take effect together')
+    adjudicate.add_argument('input', type=Path)
+    issue = commands.add_parser('issue', help='issue a roster from a fresh, adjudicated trial')
+    issue.add_argument('input', type=Path, help='issuance document with trial_id and effective_at')
+    trial_report = commands.add_parser('trial-report', help='read a persisted trial report and its binding validity')
+    trial_report.add_argument('trial_id')
+    trial_readback = commands.add_parser('trial-readback', help='read back issuance and verify recommendations against original appointments')
+    trial_readback.add_argument('input', type=Path, help='document with trial_id')
     upload = commands.add_parser('load', help='apply a versioned operational document')
-    upload.add_argument('operation', choices=('stage', 'publish', 'restore', 'lexicon', 'restrictions', 'observations'))
+    upload.add_argument('operation', choices=('stage', 'publish', 'restore', 'lexicon', 'restrictions', 'observations',
+                                              'trial', 'adjudicate', 'issue', 'trial_read', 'trial_readback'))
     upload.add_argument('input', type=Path)
     return root
 
@@ -69,6 +83,12 @@ def command(args):
         with TemporaryDirectory(prefix='haul-') as location:
             temporary = Path(location).joinpath('readback.sqlite3')
             return walkthrough(HaulDesk(temporary,configuration),args.dirty)
+    if selected == 'trial-demo':
+        scenario = load_trial_scenario()
+        with TemporaryDirectory(prefix='haul-trial-') as location:
+            temporary = Path(location).joinpath('trial.sqlite3')
+            trial_desk = HaulDesk(temporary, configuration, clock=lambda: scenario['clock'])
+            return run_trial_demo(trial_desk, scenario)
     board = HaulDesk(args.db,configuration)
     if selected == 'serve':
         return listen(board,args)
@@ -81,6 +101,17 @@ def command(args):
         return board.editions()
     if selected == 'receipt':
         return board.receipt(args.actor,args.request_id)
+    if selected == 'trial-report':
+        return board.roster_trial_report(args.trial_id)
+    if selected in ('trial','adjudicate','issue','trial-readback'):
+        raw = document(args.input)
+        if selected == 'trial':
+            return board.run_roster_trial(raw)
+        if selected == 'adjudicate':
+            return board.adjudicate_roster_changes(raw)
+        if selected == 'issue':
+            return board.issue_roster(raw)
+        return board.roster_trial_readback(raw['trial_id'])
     if selected in ('load','feedback') or getattr(args,'input',None):
         raw = document(args.input)
         if selected == 'load':

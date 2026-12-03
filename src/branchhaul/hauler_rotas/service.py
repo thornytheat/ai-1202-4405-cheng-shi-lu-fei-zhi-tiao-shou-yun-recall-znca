@@ -25,6 +25,19 @@ class HaulerRotasCatalog:
     def publish(self, haul_roster_transaction, dispatch_manifest_form):
         key_ = key(dispatch_manifest_form.get('draft'),'draft')
         timestamp = whole(dispatch_manifest_form.get('effective_at'),'effective_at')
+        trial_reference = dispatch_manifest_form.get('trial_id')
+        if trial_reference:
+            # 签发沿用试跑判定时，试跑锚定的目录世代必须仍是当前头；
+            # 名册回滚或换版后旧试跑失效，拒绝沿用。
+            trial_row = haul_roster_transaction.roster_trial(key(trial_reference, 'trial_id'))
+            if trial_row is None:
+                raise Problem('trial_missing', str(trial_reference), 404)
+            roster_head = haul_roster_transaction.edition('catalog')
+            if roster_head.generation != trial_row['anchor_generation']:
+                raise Problem('trial_stale',
+                               f'trial {trial_reference} is bound to catalog generation '
+                               f'{trial_row["anchor_generation"]} but the roster head is '
+                               f'generation {roster_head.generation}', 409)
         baseline, proposal, issued = haul_roster_transaction.prepared(key_)
         if issued is None:
             if proposal['updates']:

@@ -7,3 +7,7 @@
 3. 使用新的请求编号重试被版本变化拦下的回读。若需要恢复目录内容，先通过 `versions` 取当前世代，再用 `load restore` 提交恢复请求。
 
 `sample_data/working_register.json` 是值班开始时的登记。`sample_data/operational_changes.json` 给出来源重发、冲突条目、过期时段及迟到的观测。运行目录 `state/` 存放 SQLite 持久化数据。启用多进程查询时只共享数据库卷，避免运行中复制 WAL 文件。
+
+## 签发前试跑
+
+绿废名册签发前，可用 `PYTHONPATH=src python3 -m branchhaul trial-demo` 跑一遍完整演练：同一批夜班与日班预约并发试跑线上名册和待签草稿，展示夜班新车接替旧车的成对裁定、北区分线撤回导致的漏车拦截、回滚后旧试跑被 `trial_stale` 拒绝、用新游标重跑并签发安全子集，最后经回执回读用原预约核对实际推荐。真实值班时用 `python3 -m branchhaul trial <trial.json>`、`adjudicate`、`issue`、`trial-readback` 四个文件驱动步骤，字段约定见 [SPEC.md](SPEC.md) 的「名册试跑与签发裁定」。

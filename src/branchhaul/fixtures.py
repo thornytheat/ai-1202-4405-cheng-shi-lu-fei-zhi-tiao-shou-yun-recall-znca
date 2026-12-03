@@ -17,6 +17,12 @@ def load_scenario(dirty=False):
         return json.load(handle)
 
 
+def load_trial_scenario():
+    path = ROOT/'sample_data'/'night_shift_trial.json'
+    with path.open(encoding='utf-8') as handle:
+        return json.load(handle)
+
+
 def stage_initial(desk, haul_roster_data):
     with desk.ledger.transaction(writing=True) as haul_roster_transaction:
         if haul_roster_transaction.edition('catalog').generation:

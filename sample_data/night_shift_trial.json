@@ -1,0 +1,224 @@
+{
+  "clock": 1780001200,
+  "story": "夜班新车接替退班旧车（成对变更，必须一起生效）；同一批变更里撤回北区分线会让北区甲类预约漏掉车次，由试跑与裁定把该行挡在安全子集之外。",
+  "register": {
+    "catalog": {
+      "draft": "morning-register",
+      "expected_generation": 0,
+      "changes": [
+        {
+          "operation": "upsert",
+          "sequence": 1,
+          "identifier": "haul-night-old",
+          "title": "枝条收运夜班旧车",
+          "detail": "夜班班组旧车，退班前仍承接西区夜间修枝废料收运。",
+          "source": "夜班车队-旧班",
+          "district": "西区",
+          "category": "夜班枝条",
+          "partner": "night-crew",
+          "tags": ["枝条收运", "园林养护", "夜班"],
+          "audience": ["public"],
+          "opens": 1780000000,
+          "closes": 2051193600,
+          "capacity": 4,
+          "branch_cm": 12.0,
+          "fallback": 20,
+          "quality": 0.6,
+          "flags": []
+        },
+        {
+          "operation": "upsert",
+          "sequence": 1,
+          "identifier": "haul-west",
+          "title": "枝条收运北区分线",
+          "detail": "北区分线压缩车配有切枝机，承接北区甲类枝条。",
+          "source": "登记点3",
+          "district": "北区",
+          "category": "枝条类别甲",
+          "partner": "specialty-layer",
+          "tags": ["枝条收运", "园林养护"],
+          "audience": ["public"],
+          "opens": 1780000000,
+          "closes": 2051193600,
+          "capacity": 6,
+          "branch_cm": 12.0,
+          "fallback": 20,
+          "quality": 0.8,
+          "flags": ["chipper_onboard"]
+        },
+        {
+          "operation": "upsert",
+          "sequence": 1,
+          "identifier": "haul-central",
+          "title": "枝条收运中区小区线",
+          "detail": "中区小区收运要求袋口解绑，装车前核对载重余量。",
+          "source": "登记点2",
+          "district": "中区",
+          "category": "枝条类别乙",
+          "partner": "compatible-primer",
+          "tags": ["枝条收运", "园林养护"],
+          "audience": ["public"],
+          "opens": 1780000000,
+          "closes": 2051193600,
+          "capacity": 5,
+          "branch_cm": 12.0,
+          "fallback": 20,
+          "quality": 0.83,
+          "flags": []
+        }
+      ]
+    },
+    "publication": {
+      "draft": "morning-register",
+      "effective_at": 1780000000
+    },
+    "lexicon": {
+      "expected_generation": 0,
+      "effective_at": 1780000000,
+      "entries": [
+        {"source": "树枝上门", "target": "枝条收运", "priority": 20}
+      ]
+    },
+    "policy": {
+      "expected_generation": 0,
+      "effective_at": 1780000000,
+      "rules": []
+    },
+    "observations": {
+      "expected_generation": 0,
+      "effective_at": 1780000000,
+      "rows": [
+        {"identifier": "haul-night-old", "field": "spare_kg", "sampled": 1780001100, "received": 1780001120, "schema": 2, "unit": "kg", "value": 12.0, "origin": "registered"},
+        {"identifier": "haul-west", "field": "spare_kg", "sampled": 1780001100, "received": 1780001120, "schema": 2, "unit": "kg", "value": 10.0, "origin": "registered"},
+        {"identifier": "haul-central", "field": "spare_kg", "sampled": 1780001100, "received": 1780001120, "schema": 2, "unit": "kg", "value": 8.0, "origin": "registered"},
+        {"identifier": "haul-night-new", "field": "spare_kg", "sampled": 1780001100, "received": 1780001120, "schema": 2, "unit": "kg", "value": 9.0, "origin": "registered"}
+      ]
+    }
+  },
+  "trial": {
+    "trial_id": "night-relief-01",
+    "draft": "night-relief",
+    "at": 1780001200,
+    "actor": "reader",
+    "expected_generation": 1,
+    "appointments": [
+      {"request_id": "appt-night-01", "subject": "night-dispatch", "text": "树枝上门", "at": 1780001200, "district": "西区", "category": "夜班枝条", "amount": 4, "branch_cm": 12.0, "limit": 4},
+      {"request_id": "appt-north-01", "subject": "day-dispatch", "text": "树枝上门", "at": 1780001200, "district": "北区", "category": "枝条类别甲", "amount": 5, "branch_cm": 12.0, "limit": 4},
+      {"request_id": "appt-central-01", "subject": "day-dispatch", "text": "树枝上门", "at": 1780001200, "district": "中区", "category": "枝条类别乙", "amount": 3, "branch_cm": 12.0, "limit": 4}
+    ],
+    "changes": [
+      {
+        "operation": "upsert",
+        "sequence": 2,
+        "identifier": "haul-night-new",
+        "title": "枝条收运夜班新车",
+        "detail": "夜班新车接替退班旧车，承接西区夜间绿枝收运。",
+        "source": "夜班车队-新车",
+        "district": "西区",
+        "category": "夜班枝条",
+        "partner": "night-crew",
+        "tags": ["枝条收运", "园林养护", "夜班"],
+        "audience": ["public"],
+        "opens": 1780000000,
+        "closes": 2051193600,
+        "capacity": 5,
+        "branch_cm": 12.0,
+        "fallback": 20,
+        "quality": 0.95,
+        "flags": [],
+        "replaces": "haul-night-old"
+      },
+      {"operation": "withdraw", "sequence": 2, "identifier": "haul-night-old"},
+      {"operation": "withdraw", "sequence": 2, "identifier": "haul-west"},
+      {
+        "operation": "upsert",
+        "sequence": 2,
+        "identifier": "haul-bad-window",
+        "title": "枝条收运无效窗口车",
+        "detail": "关闭时间早于开启时间的坏行，应被隔离。",
+        "source": "登记点坏行",
+        "district": "南区",
+        "category": "枝条类别乙",
+        "tags": ["枝条收运"],
+        "audience": ["public"],
+        "opens": 1780000012,
+        "closes": 1780000000,
+        "capacity": 7,
+        "branch_cm": 12.0,
+        "fallback": 4,
+        "quality": 0.8,
+        "flags": []
+      }
+    ]
+  },
+  "publish_draft": {
+    "draft": "night-relief",
+    "effective_at": 1780000600
+  },
+  "rollback": {
+    "target_generation": 1,
+    "expected_generation": 2,
+    "effective_at": 1780000700
+  },
+  "recovery_trial": {
+    "trial_id": "night-relief-02",
+    "draft": "night-relief-recovery",
+    "at": 1780001200,
+    "actor": "reader",
+    "expected_generation": 3,
+    "appointments": [
+      {"request_id": "appt-night-01", "subject": "night-dispatch", "text": "树枝上门", "at": 1780001200, "district": "西区", "category": "夜班枝条", "amount": 4, "branch_cm": 12.0, "limit": 4},
+      {"request_id": "appt-north-01", "subject": "day-dispatch", "text": "树枝上门", "at": 1780001200, "district": "北区", "category": "枝条类别甲", "amount": 5, "branch_cm": 12.0, "limit": 4},
+      {"request_id": "appt-central-01", "subject": "day-dispatch", "text": "树枝上门", "at": 1780001200, "district": "中区", "category": "枝条类别乙", "amount": 3, "branch_cm": 12.0, "limit": 4}
+    ],
+    "changes": [
+      {
+        "operation": "upsert",
+        "sequence": 3,
+        "identifier": "haul-night-new",
+        "title": "枝条收运夜班新车",
+        "detail": "夜班新车接替退班旧车，承接西区夜间绿枝收运。",
+        "source": "夜班车队-新车",
+        "district": "西区",
+        "category": "夜班枝条",
+        "partner": "night-crew",
+        "tags": ["枝条收运", "园林养护", "夜班"],
+        "audience": ["public"],
+        "opens": 1780000000,
+        "closes": 2051193600,
+        "capacity": 5,
+        "branch_cm": 12.0,
+        "fallback": 20,
+        "quality": 0.95,
+        "flags": [],
+        "replaces": "haul-night-old"
+      },
+      {"operation": "withdraw", "sequence": 3, "identifier": "haul-night-old"},
+      {"operation": "withdraw", "sequence": 3, "identifier": "haul-west"},
+      {
+        "operation": "upsert",
+        "sequence": 3,
+        "identifier": "haul-bad-window",
+        "title": "枝条收运无效窗口车",
+        "detail": "关闭时间早于开启时间的坏行，应被隔离。",
+        "source": "登记点坏行",
+        "district": "南区",
+        "category": "枝条类别乙",
+        "tags": ["枝条收运"],
+        "audience": ["public"],
+        "opens": 1780000012,
+        "closes": 1780000000,
+        "capacity": 7,
+        "branch_cm": 12.0,
+        "fallback": 4,
+        "quality": 0.8,
+        "flags": []
+      }
+    ]
+  },
+  "issue": {
+    "trial_id": "night-relief-02",
+    "mode": "adjudicated",
+    "effective_at": 1780000800
+  }
+}
